@@ -268,7 +268,7 @@ menu_exploit() {
 }
 
 # ==========================================
-# --- OSINT MENU (10 TOOLS) ---
+# --- OSINT MENU (11 TOOLS) ---
 # ==========================================
 menu_osint() {
     while true; do
@@ -297,6 +297,8 @@ menu_osint() {
         echo ""
         echo -e "  \033[1;32m[10]\033[0m  \033[1;37mSeal Inspection\033[0m"
         echo ""
+        echo -e "  \033[1;32m[11]\033[0m  \033[1;37mSentinel\033[0m"
+        echo ""
         echo -e "  \033[1;31m[00]\033[0m  \033[1;37mBack to Main Menu\033[0m"
         echo ""
         echo -e "${C}  --------------------------------------------------${N}"
@@ -315,6 +317,7 @@ menu_osint() {
             8|08) run_tool "WHISPER" "whisper.sh" ;;
             9|09) run_tool "SOUL SEEKER" "soul_seeker.sh" ;;
             10)   run_tool "SEAL INSPECTION" "seal_inspection.sh" ;;
+            11)   run_tool "SENTINEL" "sentinel.sh" ;;
             0|00) return ;;
             *) echo -e "  ${R}[!] Invalid choice.${N}"; sleep 1 ;;
         esac

@@ -1,0 +1,13 @@
+www.dhiya-store.netlify.app
+mail.dhiya-store.netlify.app
+ftp.dhiya-store.netlify.app
+admin.dhiya-store.netlify.app
+api.dhiya-store.netlify.app
+dev.dhiya-store.netlify.app
+test.dhiya-store.netlify.app
+blog.dhiya-store.netlify.app
+vpn.dhiya-store.netlify.app
+cpanel.dhiya-store.netlify.app
+webmail.dhiya-store.netlify.app
+ns1.dhiya-store.netlify.app
+smtp.dhiya-store.netlify.app
