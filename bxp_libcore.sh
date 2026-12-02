@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ============================================
-#   BXP CORE LIBRARY v3.2 (Cinematic + Sentinel)
+#   BXP CORE LIBRARY v3.3 (Cinematic + Doppelganger)
 #   By Bogor X Ploit x Ijul v2.0
 # ============================================
 
@@ -109,6 +109,7 @@ bxp_boot_sequence() {
         "PULSE CHECK") msg_stealth="Calibrating pulse sensor..."; msg_track="Mapping TCP socket routes..." ;;
         "BLOODHOUND") msg_stealth="Releasing the hound..."; msg_track="Sniffing target coordinates..." ;;
         "SENTINEL") msg_stealth="Deploying sentinel nodes..."; msg_track="Analyzing network responses..." ;;
+        "DOPPELGANGER") msg_stealth="Creating digital clone..."; msg_track="Scanning social platforms..." ;;
         "EXHUME DISGUISE") msg_stealth="Applying stealth disguise..."; msg_track="Hiding process tracks..." ;;
         "RECLAIM CATCH") msg_stealth="Entering promiscuous mode..."; msg_track="Sniffing mid-air packets..." ;;
         "CHOKE THE HUNTERS") msg_stealth="Initializing packet interceptor..."; msg_track="Throttling connection..." ;;
@@ -296,6 +297,16 @@ ASCII
 ╚════██║██╔══╝  ██║╚██╗██║   ██║   ██║██║╚██╗██║██╔══╝  ██║     
 ███████║███████╗██║ ╚████║   ██║   ██║██║ ╚████║███████╗███████╗
 ╚══════╝╚══════╝╚═╝  ╚═══╝   ╚═╝   ╚═╝╚═╝  ╚═══╝╚══════╝╚══════╝
+ASCII
+            echo -e "\033[0m\n" ;;
+        "DOPPELGANGER")
+            echo -e "\033[38;2;255;0;255m"; cat <<'ASCII'
+██████╗  ██████╗ ██████╗ ██████╗ ███████╗██╗     ██████╗  █████╗ ███╗   ██╗ ██████╗ ███████╗██████╗ 
+██╔══██╗██╔═══██╗██╔══██╗██╔══██╗██╔════╝██║    ██╔════╝ ██╔══██╗████╗  ██║██╔════╝ ██╔════╝██╔══██╗
+██║  ██║██║   ██║██████╔╝██████╔╝█████╗  ██║    ██║  ███╗███████║██╔██╗ ██║██║  ███╗█████╗  ██████╔╝
+██║  ██║██║   ██║██╔═══╝ ██╔═══╝ ██╔══╝  ██║    ██║   ██║██╔══██║██║╚██╗██║██║   ██║██╔══╝  ██╔══██╗
+██████╔╝╚██████╔╝██║     ██║     ███████╗███████╗╚██████╔╝██║  ██║██║ ╚████║╚██████╔╝███████╗██║  ██║
+╚═════╝  ╚═════╝ ╚═╝     ╚═╝     ╚══════╝╚══════╝ ╚═════╝ ╚═╝  ╚═╝╚═╝  ╚═══╝ ╚═════╝ ╚══════╝╚═╝  ╚═╝
 ASCII
             echo -e "\033[0m\n" ;;
         *)

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Modul SENTINEL (OSINT) - Smart Port Scanner (Ping Bypass)
+# Modul SENTINEL (OSINT) - Force Scan Mode (No Ping Block)
 
 if [ -f "./bxp_libcore.sh" ]; then source ./bxp_libcore.sh; fi
 
@@ -11,31 +11,30 @@ clean_domain() {
     echo "$raw"
 }
 
-# Fungsi pengecekan TCP (Bypass ICMP)
-check_tcp_alive() {
-    local host="$1"
-    # Cek port 80 (HTTP) atau 443 (HTTPS)
-    if timeout 1 bash -c "echo > /dev/tcp/$host/80" 2>/dev/null || \
-       timeout 1 bash -c "echo > /dev/tcp/$host/443" 2>/dev/null; then
-        return 0
-    else
-        return 1
-    fi
-}
-
-# Fungsi cek port native + Multithreading
+# --- PORT SCANNER + BANNER GRAB ---
 scan_port() {
     local host="$1"; local port="$2"
     if timeout 0.5 bash -c "echo > /dev/tcp/$host/$port" 2>/dev/null; then
         local service="Unknown"
+        local banner=""
+        
         case "$port" in
             21) service="FTP" ;; 22) service="SSH" ;; 23) service="Telnet" ;;
             25) service="SMTP" ;; 53) service="DNS" ;; 80) service="HTTP" ;;
             110) service="POP3" ;; 443) service="HTTPS" ;; 445) service="SMB" ;;
             3306) service="MySQL" ;; 3389) service="RDP" ;; 8080) service="HTTP-Proxy" ;;
         esac
+
+        if [ "$port" == "80" ] || [ "$port" == "8080" ] || [ "$port" == "443" ]; then
+            banner=$(command curl -s -I -m 2 "http://$host:$port" | grep -i "Server:" | head -n 1 | tr -d '\r')
+        fi
+
         echo -e "  ${G}[+] OPEN:${N} Port $port ${C}($service)${N}"
-        echo "$port ($service)" >> ".sentinel_results_${host}.tmp"
+        if [ -n "$banner" ]; then
+            echo -e "      ${Y}└─ $banner${N}"
+        fi
+        
+        echo "$port ($service) $banner" >> ".sentinel_results_${host}.tmp"
     fi
 }
 
@@ -50,9 +49,9 @@ while true; do
     echo -e "     Status: ${STATUS_TXT}"
     echo -e "${C}  ==================================================${N}"
     echo ""
-    echo -e "  \033[1;32m[1]\033[0m  ${W}Smart Port Scan (Local & Public)${N}"
+    echo -e "  \033[1;32m[1]\033[0m  ${W}Smart Port Scan (Top Ports + Banner)${N}"
     echo ""
-    echo -e "  \033[1;32m[2]\033[0m  ${W}Banner Grab & Service Detect${N}"
+    echo -e "  \033[1;32m[2]\033[0m  ${W}Custom Port Range Scan${N}"
     echo ""
     echo -e "  \033[1;32m[3]\033[0m  ${W}Bulk Scan (From File)${N}"
     echo ""
@@ -68,59 +67,89 @@ while true; do
     TOP_PORTS=(21 22 23 25 53 80 110 443 445 1433 3306 3389 5432 8080)
 
     case "$choice" in
-        1|2)
+        1)
             while true; do
-                echo ""
-                read -p "  Enter target IP/Domain (or 0 to cancel) > " target
-                if [ -z "$target" ]; then echo -e "  ${R}[!] Target cannot be empty.${N}"; sleep 1; continue; fi
-                if [ "$target" == "0" ]; then break; fi
+                echo ""; read -p "  Enter target IP/Domain (or 0 to cancel) > " target
+                [ -z "$target" ] && { echo -e "  ${R}[!] Empty.${N}"; sleep 1; continue; }
+                [ "$target" == "0" ] && break
                 
                 target=$(clean_domain "$target")
                 rm -f ".sentinel_results_${target}.tmp"
                 
-                echo -e "\n  ${Y}[*] Verifying target connectivity...${N}"
-                
-                # LOGIC PING BYPASS
-                if ping -c 1 -W 1 "$target" >/dev/null 2>&1; then
-                    echo -e "  ${G}[+] Target is UP (ICMP Response).${N}"
-                elif check_tcp_alive "$target"; then
-                    echo -e "  ${Y}[!] ICMP Blocked, but Target is UP (TCP Response).${N}"
-                else
-                    echo -e "  ${R}[!] Target is DOWN or unreachable (No ICMP/TCP response).${N}"
-                    echo ""
-                    read -p "  Press Enter to return..."
-                    break
-                fi
-
-                echo -e "\n  ${Y}[*] Scanning $target (Top Ports)...${N}"
+                echo -e "\n  ${Y}[*] Force Scanning Target: ${W}$target${N}"
                 echo -e "  ${C}--------------------------------------------------${N}"
                 
-                # MULTITHREADING
-                for port in "${TOP_PORTS[@]}"; do
-                    scan_port "$target" "$port" &
-                done
-                wait # Tungguin semua background process kelar
+                # FORCE SCAN: Langsung tembak port, tanpa validasi Ping
+                for port in "${TOP_PORTS[@]}"; do scan_port "$target" "$port" & done
+                wait
                 
                 echo -e "  ${C}--------------------------------------------------${N}"
                 if [ -f ".sentinel_results_${target}.tmp" ]; then
                     mv ".sentinel_results_${target}.tmp" "sentinel_${target}.txt"
-                    echo -e "  ${G}[+] Scan complete. Saved to: sentinel_${target}.txt${N}"
+                    echo -e "  ${G}[+] Target is UP! Scan complete.${N}"
+                    echo -e "  ${G}[+] Saved to: sentinel_${target}.txt${N}"
                 else
-                    echo -e "  ${R}[-] Scan complete. No open ports found.${N}"
+                    # Kalo nggak ada port kebuka, cek Ping sekali lagi buat mastiin mati/enggak
+                    if ping -c 1 -W 1 "$target" >/dev/null 2>&1; then
+                        echo -e "  ${Y}[!] Target is UP (ICMP), but no open ports found.${N}"
+                    else
+                        echo -e "  ${R}[!] Target is DOWN or unreachable (No ICMP, No Open Ports).${N}"
+                    fi
+                fi
+                echo ""; read -p "  Press Enter to return..."; break
+            done
+            ;;
+        2)
+            while true; do
+                echo ""; read -p "  Enter target IP/Domain (or 0 to cancel) > " target
+                [ -z "$target" ] && { echo -e "  ${R}[!] Empty.${N}"; sleep 1; continue; }
+                [ "$target" == "0" ] && break
+                
+                target=$(clean_domain "$target")
+                
+                read -p "  Enter port range (e.g., 1-1000, 80-443) > " port_range
+                if [[ ! "$port_range" =~ ^[0-9]+-[0-9]+$ ]]; then
+                    echo -e "  ${R}[!] Invalid format. Use hyphen (e.g., 1-1000).${N}"; sleep 2; continue
                 fi
                 
-                echo ""
-                read -p "  Press Enter to return to Sentinel menu..."
-                break
+                start_port=$(echo "$port_range" | cut -d'-' -f1)
+                end_port=$(echo "$port_range" | cut -d'-' -f2)
+                
+                if [ "$start_port" -gt "$end_port" ]; then
+                    echo -e "  ${R}[!] Start port must be smaller than end port.${N}"; sleep 2; continue
+                fi
+
+                rm -f ".sentinel_results_${target}.tmp"
+                
+                echo -e "\n  ${Y}[*] Force Scanning Range $start_port-$end_port on $target...${N}"
+                echo -e "  ${C}--------------------------------------------------${N}"
+                
+                for ((p=start_port; p<=end_port; p++)); do
+                    scan_port "$target" "$p" &
+                done
+                wait
+                
+                echo -e "  ${C}--------------------------------------------------${N}"
+                if [ -f ".sentinel_results_${target}.tmp" ]; then
+                    mv ".sentinel_results_${target}.tmp" "sentinel_${target}_range_${start_port}-${end_port}.txt"
+                    echo -e "  ${G}[+] Target is UP! Scan complete.${N}"
+                    echo -e "  ${G}[+] Saved to: sentinel_${target}_range_${start_port}-${end_port}.txt${N}"
+                else
+                    if ping -c 1 -W 1 "$target" >/dev/null 2>&1; then
+                        echo -e "  ${Y}[!] Target is UP (ICMP), but no open ports found in that range.${N}"
+                    else
+                        echo -e "  ${R}[!] Target is DOWN or unreachable.${N}"
+                    fi
+                fi
+                echo ""; read -p "  Press Enter to return..."; break
             done
             ;;
         3)
             while true; do
-                echo ""
-                read -p "  Enter path to IP list file (or 0 to cancel) > " filepath
-                [ -z "$filepath" ] && { echo -e "  ${R}[!] Path cannot be empty.${N}"; sleep 1; continue; }
+                echo ""; read -p "  Enter path to IP list file (or 0 to cancel) > " filepath
+                [ -z "$filepath" ] && { echo -e "  ${R}[!] Empty.${N}"; sleep 1; continue; }
                 [ "$filepath" == "0" ] && break
-                if [ ! -f "$filepath" ]; then echo -e "  ${R}[!] File not found!${N}"; sleep 2; continue; fi
+                [ ! -f "$filepath" ] && { echo -e "  ${R}[!] Not found!${N}"; sleep 2; continue; }
                 
                 rm -f .sentinel_bulk.tmp
                 echo -e "\n  ${Y}[*] Processing bulk scan from: ${W}$filepath${N}"
@@ -128,11 +157,6 @@ while true; do
                     [ -z "$ip_line" ] && continue
                     ip_line=$(clean_domain "$ip_line")
                     echo -e "\n  ${Y}[*] Target: ${W}$ip_line${N}"
-                    
-                    if ! ping -c 1 -W 1 "$ip_line" >/dev/null 2>&1 && ! check_tcp_alive "$ip_line"; then
-                        echo -e "  ${R}[-] Target DOWN. Skipping.${N}"
-                        continue
-                    fi
                     
                     rm -f ".sentinel_results_${ip_line}.tmp"
                     for port in "${TOP_PORTS[@]}"; do scan_port "$ip_line" "$port" & done
@@ -149,19 +173,15 @@ while true; do
                     mv .sentinel_bulk.tmp "sentinel_bulk_results.txt"
                     echo -e "\n  ${G}[+] Bulk complete. Saved to: sentinel_bulk_results.txt${N}"
                 fi
-                echo ""
-                read -p "  Press Enter to return..."
-                break
+                echo ""; read -p "  Press Enter to return..."; break
             done
             ;;
         4)
-            echo ""
-            local_file=$(ls -t sentinel_*.txt 2>/dev/null | head -n 1)
+            echo ""; local_file=$(ls -t sentinel_*.txt 2>/dev/null | head -n 1)
             if [ -z "$local_file" ]; then echo -e "  ${R}[!] No results file found.${N}"; sleep 2; continue; fi
             echo -e "  ${G}[+] Latest results: ${W}$(pwd)/$local_file${N}"
             echo -e "  ${Y}[*] Use 'cat $local_file' to view it.${N}"
-            echo ""
-            read -p "  Press Enter to return..."
+            echo ""; read -p "  Press Enter to return..."
             ;;
         0) exit 0 ;;
         *) echo -e "\n  ${R}[!] Invalid choice.${N}"; sleep 1 ;;
